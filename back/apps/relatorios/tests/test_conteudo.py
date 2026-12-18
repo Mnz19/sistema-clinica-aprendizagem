@@ -321,3 +321,19 @@ def test_agendamentos_mantem_cancelado_com_status_proprio(api, direcao, agendame
 
     assert todos.data["total_registros"] == 3
     assert [linha["status"] for linha in linhas(so_cancelados)] == ["Cancelado"]
+
+
+def test_producao_ignora_cancelado_mesmo_com_ledger_fora_de_sincronia(
+    api, direcao, agendamentos
+):
+    """``QuerySet.update`` pula o signal; o relatório ainda exclui o cancelado."""
+    from apps.clinica.models import Agendamento
+
+    Agendamento.objects.filter(pk=agendamentos["atendido"].pk).update(
+        status=StatusAgendamento.CANCELADO
+    )
+
+    resposta = api(direcao).get(URL_PRODUCAO)
+
+    assert {linha["motivo"] for linha in linhas(resposta)} == {"Falta do Paciente"}
+    assert Decimal(str(resposta.data["totais"]["valor"])) == Decimal("200.00")

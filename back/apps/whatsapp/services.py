@@ -188,6 +188,16 @@ def processar_resposta(telefone: str, texto: str):
     registro.resposta_texto = texto[:255]
     registro.respondido_em = timezone.now()
 
+    # Cancelado é "como se tivesse sido excluído": a resposta fica registrada,
+    # mas não reativa o agendamento (SIM) nem o transforma em desmarcação, que
+    # poderia gerar cobrança de cancelamento tardio (NÃO).
+    if agendamento.status == StatusAgendamento.CANCELADO:
+        registro.status = (
+            StatusMensagem.RESPONDIDO_SIM if decisao else StatusMensagem.RESPONDIDO_NAO
+        )
+        registro.save()
+        return registro
+
     if decisao:
         registro.status = StatusMensagem.RESPONDIDO_SIM
         agendamento.status = StatusAgendamento.CONFIRMADO

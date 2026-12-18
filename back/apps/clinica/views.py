@@ -569,9 +569,11 @@ class ProducaoViewSet(viewsets.ReadOnlyModelViewSet):
     ``Agendamento`` — não há create/update/delete pela API.
     """
 
+    # O signal já remove o lançamento do CANCELADO; o exclude garante a regra
+    # mesmo se o status mudar sem ``save()`` (ex.: ``QuerySet.update``).
     queryset = Producao.objects.select_related(
         "agendamento", "paciente", "profissional"
-    ).all()
+    ).exclude(agendamento__status=SA.CANCELADO)
     serializer_class = ProducaoSerializer
     permission_classes = [tem_papel(Papel.FINANCEIRO, Papel.DIRECAO)]
     filterset_class = ProducaoFilter

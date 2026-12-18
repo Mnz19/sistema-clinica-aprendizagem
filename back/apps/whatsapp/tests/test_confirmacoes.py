@@ -104,6 +104,45 @@ def test_cancelado_nao_mostra_aguardando_confirmacao(cria_agendamento):
     assert estado_confirmacao(ag) is None
 
 
+@pytest.mark.parametrize(
+    "texto, status_mensagem",
+    [("SIM", StatusMensagem.RESPONDIDO_SIM), ("não", StatusMensagem.RESPONDIDO_NAO)],
+)
+def test_resposta_a_agendamento_cancelado_nao_altera_o_agendamento(
+    cria_agendamento, texto, status_mensagem
+):
+    """
+    Cancelado depois do envio: a resposta fica registrada, mas não reativa o
+    agendamento (SIM) nem vira desmarcação cobrável (NÃO).
+    """
+    from django.utils import timezone
+
+    from apps.clinica.models import Producao
+
+    # Hoje, para que um DESMARCADO aqui fosse "cancelamento tardio" (cobrado).
+    ag = cria_agendamento(data=timezone.localdate())
+    enviar_confirmacao(ag)
+    ag.status = StatusAgendamento.CANCELADO
+    ag.save()
+
+    registro = processar_resposta("5591999990000", texto)
+
+    assert registro.status == status_mensagem
+    assert registro.resposta_texto == texto
+    ag.refresh_from_db()
+    assert ag.status == StatusAgendamento.CANCELADO
+    assert not Producao.objects.filter(agendamento=ag).exists()
+
+
+def test_envio_manual_recusa_agendamento_cancelado(cliente, recepcao, cria_agendamento):
+    ag = cria_agendamento(status=StatusAgendamento.CANCELADO)
+
+    resp = cliente(recepcao).post(reverse("whatsapp-enviar", args=[ag.id]))
+
+    assert resp.status_code == 400
+    assert not MensagemConfirmacao.objects.filter(agendamento=ag).exists()
+
+
 def test_resposta_nao_reconhecida_mantem(cria_agendamento):
     ag = cria_agendamento()
     enviar_confirmacao(ag)

@@ -18,7 +18,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import Papel
 from apps.accounts.permissions import tem_papel
-from apps.clinica.models import Agendamento
+from apps.clinica.models import Agendamento, StatusAgendamento
 from apps.whatsapp.models import ConfiguracaoConfirmacao, MensagemConfirmacao
 from apps.whatsapp.serializers import (
     ConfiguracaoConfirmacaoSerializer,
@@ -106,6 +106,11 @@ class EnviarConfirmacaoView(APIView):
             return Response(
                 {"detail": "Agendamento não encontrado."},
                 status=status.HTTP_404_NOT_FOUND,
+            )
+        if agendamento.status == StatusAgendamento.CANCELADO:
+            return Response(
+                {"detail": "Agendamento cancelado não recebe confirmação."},
+                status=status.HTTP_400_BAD_REQUEST,
             )
         registro = enviar_confirmacao(agendamento, forcar=True)
         return Response(

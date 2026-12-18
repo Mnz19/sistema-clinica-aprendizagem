@@ -298,6 +298,24 @@ class AgendamentoSerializer(serializers.ModelSerializer):
                     }
                 )
 
+        # --- Atendimento já pago não pode ser cancelado ----------------------------
+        # Cancelado sai do repasse; com a baixa já registrada, o dinheiro recebido
+        # sumiria dos relatórios em silêncio. (Pelo mesmo motivo um agendamento
+        # pago não pode ser excluído: ``PagamentoAgendamento`` usa PROTECT.)
+        if (
+            status == StatusAgendamento.CANCELADO
+            and instancia is not None
+            and hasattr(instancia, "pagamento")
+        ):
+            raise serializers.ValidationError(
+                {
+                    "status": (
+                        "Este agendamento já tem baixa de pagamento e não pode ser "
+                        "cancelado."
+                    )
+                }
+            )
+
         paciente = attrs.get("paciente", getattr(instancia, "paciente", None))
         profissional = attrs.get("profissional", getattr(instancia, "profissional", None))
         sala = attrs.get("sala", getattr(instancia, "sala", None))
@@ -312,8 +330,12 @@ class AgendamentoSerializer(serializers.ModelSerializer):
 
         # Ao desmarcar ou cancelar, o agendamento deixa a grade: não faz sentido
         # barrá-lo por conflito de horário, ausência ou entidades inativas. O
-        # parecer obrigatório (só do DESMARCADO) já foi validado acima.
+        # parecer obrigatório (só do DESMARCADO) já foi validado acima. O fim
+        # ainda acompanha início/serviço, para o registro não ficar incoerente.
         if status in STATUS_FORA_DA_GRADE:
+            attrs["horario_fim"] = _calcular_horario_fim(
+                data_agendamento, horario_inicio, servico.duracao_minutos
+            )
             return attrs
 
         erros: dict[str, list[str]] = {}

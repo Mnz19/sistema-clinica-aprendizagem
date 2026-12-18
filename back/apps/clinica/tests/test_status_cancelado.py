@@ -5,7 +5,7 @@ excluído" — não gera produção, não entra em totais e libera o horário.
 Diferente do ``DESMARCADO``, que pode gerar cobrança (cancelamento tardio < 8h)
 e exige parecer, o ``CANCELADO`` nunca cobra e o parecer é opcional.
 """
-from datetime import date, time, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 import pytest
@@ -62,14 +62,16 @@ def cria_agendamento(paciente, profissional, sala, servico):
     """Fábrica de agendamentos do profissional padrão (o signal roda no ``save``)."""
 
     def _cria(status=SA.AGENDADO, data=None, inicio=time(10, 0), **extra):
+        data = data or date.today() + timedelta(days=2)
+        fim = datetime.combine(data, inicio) + timedelta(minutes=servico.duracao_minutos)
         return Agendamento.objects.create(
             paciente=paciente,
             profissional=profissional,
             sala=sala,
             servico=servico,
-            data=data or date.today() + timedelta(days=2),
+            data=data,
             horario_inicio=inicio,
-            horario_fim=time(inicio.hour, inicio.minute + 50),
+            horario_fim=fim.time(),
             status=status,
             **extra,
         )
@@ -237,6 +239,42 @@ def test_reativar_cancelado_valida_conflito(cliente_autenticado, cria_agendament
     assert resp.status_code == 400
 
 
+def test_cancelar_com_novo_horario_recalcula_o_fim(cliente_autenticado, cria_agendamento):
+    """Fora da grade não valida conflito, mas o fim acompanha o novo início."""
+    ag = cria_agendamento(inicio=time(10, 0))
+
+    resp = cliente_autenticado.patch(
+        reverse("agendamento-detail", args=[ag.id]),
+        {"status": SA.CANCELADO, "horario_inicio": "15:00"},
+        format="json",
+    )
+
+    assert resp.status_code == 200, resp.data
+    ag.refresh_from_db()
+    assert (ag.horario_inicio, ag.horario_fim) == (time(15, 0), time(15, 50))
+
+
+def test_atendimento_pago_nao_pode_ser_cancelado(
+    cliente_autenticado, usuario, cria_agendamento
+):
+    """
+    Com baixa de pagamento, cancelar faria o dinheiro recebido sumir do
+    repasse em silêncio: a API recusa e nada muda.
+    """
+    ag = cria_agendamento(SA.ATENDIDO)
+    _pagar(ag, usuario)
+
+    resp = cliente_autenticado.patch(
+        reverse("agendamento-detail", args=[ag.id]), {"status": SA.CANCELADO}, format="json"
+    )
+
+    assert resp.status_code == 400
+    assert "status" in resp.data
+    ag.refresh_from_db()
+    assert ag.status == SA.ATENDIDO
+    assert Producao.objects.filter(agendamento=ag).exists()
+
+
 # ---------------------------------------------------------------------------
 # Totais e relatórios de produção
 # ---------------------------------------------------------------------------
@@ -249,6 +287,17 @@ def test_producoes_nao_listam_cancelado(api, usuario, cria_agendamento):
 
     assert resp.status_code == 200
     assert [item["agendamento"] for item in resp.data] == [atendido.id]
+
+
+def test_producoes_ignoram_cancelado_mesmo_sem_signal(api, usuario, cria_agendamento):
+    """``QuerySet.update`` não dispara o signal; a listagem ainda exclui o cancelado."""
+    ag = cria_agendamento(SA.ATENDIDO)
+    Agendamento.objects.filter(pk=ag.pk).update(status=SA.CANCELADO)
+    assert Producao.objects.filter(agendamento=ag).exists()  # ledger fora de sincronia
+
+    resp = api(usuario).get(URL_PRODUCOES)
+
+    assert resp.data == []
 
 
 def test_relatorio_producao_por_agendamento_ignora_cancelado(api, usuario, cria_agendamento):
@@ -301,20 +350,33 @@ MIGRACAO_CANCELADO = ("clinica", "0012_agendamento_status_cancelado")
 def test_migracao_cancelado_preserva_dados_e_e_reversivel(cria_agendamento):
     """
     A 0012 só acrescenta uma opção ao ``choices``: não reescreve dados nem
-    esquema. Ida e volta preservam status e produção dos registros existentes.
+    esquema. Voltar para a 0011 (inclusive com linhas CANCELADO) e reaplicar
+    preserva status e produção de todos os registros.
     """
     atendido = cria_agendamento(SA.ATENDIDO, inicio=time(8, 0))
     falta = cria_agendamento(SA.FALTA, inicio=time(9, 0), parecer_status="Não veio")
     agendado = cria_agendamento(SA.AGENDADO, inicio=time(11, 0))
-    esperado = {atendido.id: SA.ATENDIDO, falta.id: SA.FALTA, agendado.id: SA.AGENDADO}
+    cancelado = cria_agendamento(SA.CANCELADO, inicio=time(14, 0))
+    esperado = {
+        atendido.id: SA.ATENDIDO,
+        falta.id: SA.FALTA,
+        agendado.id: SA.AGENDADO,
+        cancelado.id: SA.CANCELADO,
+    }
     producoes_antes = set(Producao.objects.values_list("agendamento_id", "valor"))
 
     executor = MigrationExecutor(connection)
     try:
+        # Volta: desfaz a 0012 com um CANCELADO no banco (não pode perder a linha).
         executor.migrate([MIGRACAO_ANTERIOR])
-        executor.loader.build_graph()
-        executor.migrate([MIGRACAO_CANCELADO])
+        antigo = executor.loader.project_state([MIGRACAO_ANTERIOR]).apps
+        assert dict(antigo.get_model("clinica", "Agendamento").objects.values_list(
+            "id", "status"
+        )) == esperado
 
+        # Ida: reaplica a 0012.
+        executor = MigrationExecutor(connection)
+        executor.migrate([MIGRACAO_CANCELADO])
         estado = MigrationExecutor(connection).loader.project_state([MIGRACAO_CANCELADO])
         historico = estado.apps.get_model("clinica", "Agendamento")
         choices = dict(historico._meta.get_field("status").choices)

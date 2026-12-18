@@ -6,6 +6,9 @@
 # Atenção: o valor "CANCELADO" já existiu antes da 0005, que o renomeou para
 # DESMARCADO. Aqui ele volta com outro significado ("como se tivesse sido
 # excluído", nunca gera produção) e nenhum dado antigo é convertido.
+# O reverse desta migração não converte linhas CANCELADO (seria perder a
+# diferença para DESMARCADO). Não reverta abaixo da 0005: o reverse dela
+# transforma todo DESMARCADO em CANCELADO, misturando os dois significados.
 #
 # Escrita à mão (e não via ``makemigrations``) para conter só esta mudança: o
 # ``makemigrations`` também incluiria ajustes de ``limit_choices_to`` dos campos

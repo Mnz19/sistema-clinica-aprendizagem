@@ -4,8 +4,8 @@ Relatório de Produção — faturamento da clínica por atendimento.
 Público: DIREÇÃO e FINANCEIRO. Opera sobre o ledger ``Producao``, que é um
 snapshot do ``valor_clinica`` no momento em que o agendamento passou a gerar
 cobrança — atendimento realizado, falta ou cancelamento tardio (< 8h).
-Agendamento ``CANCELADO`` nunca tem lançamento (o signal o remove), então fica
-fora das linhas e dos totais sem filtro extra aqui.
+Agendamento ``CANCELADO`` nunca tem lançamento (o signal o remove); o queryset
+também o exclui, para a regra valer mesmo se o status mudar sem ``save()``.
 
 Usar o ledger em vez de recalcular a partir do ``Servico`` é intencional: o
 valor do serviço pode ter mudado depois, e o relatório precisa reproduzir o que
@@ -22,7 +22,7 @@ from typing import Any
 from django.db.models import QuerySet, Sum
 
 from apps.accounts.models import Usuario
-from apps.clinica.models import Producao
+from apps.clinica.models import Producao, StatusAgendamento
 from apps.clinica.signals import (
     MOTIVO_CANCELAMENTO_TARDIO,
     MOTIVO_FALTA,
@@ -95,7 +95,7 @@ def _montar_queryset(filtros: FiltrosAplicados) -> QuerySet[Producao]:
     # consultar a baixa de pagamento (OneToOne reverso).
     qs = Producao.objects.select_related(
         "paciente", "profissional", "agendamento", "agendamento__pagamento"
-    ).all()
+    ).exclude(agendamento__status=StatusAgendamento.CANCELADO)
 
     if (inicio := filtros.get("data_inicio")) is not None:
         qs = qs.filter(data__gte=inicio)
