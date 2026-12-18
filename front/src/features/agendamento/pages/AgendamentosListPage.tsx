@@ -59,7 +59,7 @@ function fimSemanaISO(ref = new Date()): string {
 
 function statusVariant(
   status: StatusAgendamento
-): "default" | "secondary" | "success" | "destructive" {
+): "default" | "secondary" | "success" | "destructive" | "outline" {
   switch (status) {
     case "CONFIRMADO":
     case "ATENDIDO":
@@ -69,6 +69,8 @@ function statusVariant(
     case "DESMARCADO":
     case "FALTA":
       return "destructive"
+    case "CANCELADO":
+      return "outline"
     default:
       return "default"
   }

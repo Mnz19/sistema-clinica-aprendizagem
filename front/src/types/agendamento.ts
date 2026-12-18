@@ -4,7 +4,7 @@
  * Espelham o contrato da API do backend (`apps.clinica.Agendamento`).
  */
 
-/** Status do agendamento (enum `StatusAgendamento` do backend — 7 estados). */
+/** Status do agendamento (enum `StatusAgendamento` do backend — 8 estados). */
 export const STATUS_AGENDAMENTO = {
   AGENDADO:       "Agendado",
   PRE_CONFIRMADO: "Pré-confirmado",
@@ -13,9 +13,17 @@ export const STATUS_AGENDAMENTO = {
   ATENDIDO:       "Atendido",
   FALTA:          "Falta",
   DESMARCADO:     "Desmarcado",
+  CANCELADO:      "Cancelado",
 } as const
 
 export type StatusAgendamento = keyof typeof STATUS_AGENDAMENTO
+
+/**
+ * Efeito do status `CANCELADO` ("como se tivesse sido excluído"): o registro
+ * continua na listagem, mas sai da agenda visual e não conta na produção.
+ */
+export const AVISO_STATUS_CANCELADO =
+  "O agendamento continua registrado, mas sai da agenda e não conta na produção."
 
 /** Status que exigem preenchimento de `parecer_status`. */
 export function statusExigeParecer(status: StatusAgendamento): boolean {

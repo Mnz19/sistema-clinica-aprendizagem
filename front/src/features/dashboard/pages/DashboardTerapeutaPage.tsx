@@ -83,7 +83,10 @@ export function DashboardTerapeutaPage() {
           <CardTitle className="text-sm">Atendimentos por status (mês atual)</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
-          {(Object.entries(STATUS_AGENDAMENTO) as [StatusAgendamento, string][]).map(([key, label]) => (
+          {(Object.entries(STATUS_AGENDAMENTO) as [StatusAgendamento, string][])
+            // Cancelado não entra nas métricas (o backend nem devolve a contagem).
+            .filter(([key]) => key !== "CANCELADO")
+            .map(([key, label]) => (
             <div key={key} className="flex items-center gap-1.5">
               <Badge variant="outline">{label}</Badge>
               <span className="text-sm font-medium">{dados.por_status[key] ?? 0}</span>

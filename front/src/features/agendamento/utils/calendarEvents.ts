@@ -13,6 +13,9 @@ const CORES_STATUS: Record<StatusAgendamento, string> = {
   ATENDIDO:       "#16a34a",
   FALTA:          "#ef4444",
   DESMARCADO:     "#9ca3af",
+  // Cancelados não são exibidos na agenda visual (ver AgendaVisualPage); a cor
+  // existe só para o mapa cobrir todos os status.
+  CANCELADO:      "#6b7280",
 }
 
 function combinarDataHorario(data: string, horario: string): string {
