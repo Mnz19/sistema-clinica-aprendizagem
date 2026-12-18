@@ -514,7 +514,7 @@ export function AgendamentoForm({
               </Label>
               <Textarea
                 id="parecer_status"
-                placeholder="Descreva o motivo da falta ou do cancelamento…"
+                placeholder="Descreva o motivo da falta ou da desmarcação…"
                 rows={modoDrawer ? 3 : 4}
                 aria-invalid={Boolean(errors.parecer_status)}
                 className={cn(

@@ -108,7 +108,7 @@ export function StatusConfirmModal({
                         setParecer(e.target.value)
                         if (erroLocal) setErroLocal(null)
                       }}
-                      placeholder="Descreva o motivo da falta ou do cancelamento…"
+                      placeholder="Descreva o motivo da falta ou da desmarcação…"
                       rows={4}
                       aria-invalid={Boolean(mensagemErroParecer)}
                       className={cn(
