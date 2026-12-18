@@ -68,6 +68,8 @@ def sincronizar_producao_com_agendamento(
     - ``DESMARCADO`` com > 8h de antecedência, ou retorno a
       ``AGENDADO``/``PRE_CONFIRMADO``/``CONFIRMADO``/``EM_ATENDIMENTO`` → remove a
       produção (se existir), permitindo correção da secretária.
+    - ``CANCELADO`` → remove a produção sempre, mesmo em cima da hora: o
+      cancelado é "como se tivesse sido excluído" e nunca conta na produção.
     """
     status = instance.status
 
@@ -93,5 +95,6 @@ def sincronizar_producao_com_agendamento(
         StatusAgendamento.PRE_CONFIRMADO,
         StatusAgendamento.CONFIRMADO,
         StatusAgendamento.EM_ATENDIMENTO,
+        StatusAgendamento.CANCELADO,
     ):
         _remover_producao(instance)

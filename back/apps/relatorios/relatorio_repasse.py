@@ -12,6 +12,9 @@ recebimento, não a produção.
 O ``valor_repasse_calculado`` é um snapshot gravado no momento da baixa: editar
 o ``Servico`` depois não reescreve o histórico de repasse já fechado.
 
+Agendamentos ``CANCELADO`` ficam de fora mesmo com baixa registrada: cancelado é
+"como se tivesse sido excluído" (mesma regra do dashboard do terapeuta).
+
 Duas visões sobre o mesmo recorte:
 
 - **Detalhado** (``?agrupar=false``, padrão): uma linha por atendimento pago.
@@ -26,6 +29,7 @@ from typing import Any
 from django.db.models import Count, QuerySet, Sum
 
 from apps.accounts.models import Usuario
+from apps.clinica.models import StatusAgendamento
 from apps.financeiro.models import FormaPagamento, PagamentoAgendamento
 from apps.relatorios.comum import formatar_conselho, rotulo_registro
 from apps.relatorios.excel import (
@@ -136,7 +140,7 @@ def _montar_queryset(filtros: FiltrosAplicados) -> QuerySet[PagamentoAgendamento
         "agendamento__profissional",
         "agendamento__servico",
         "registrado_por",
-    ).all()
+    ).exclude(agendamento__status=StatusAgendamento.CANCELADO)
 
     # O período recorta pela data do **atendimento**, não pela data da baixa:
     # é assim que o fechamento mensal do profissional é calculado.

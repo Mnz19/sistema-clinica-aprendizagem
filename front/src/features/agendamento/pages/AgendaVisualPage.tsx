@@ -62,11 +62,15 @@ export default function AgendaVisualPage() {
     void buscarAgendamentos()
   }, [buscarAgendamentos])
 
+  // Cancelado é "como se tivesse sido excluído": some da agenda (o horário fica
+  // livre). O registro continua na listagem, filtrável pelo status "Cancelado".
   const agendamentosVisiveis = useMemo(
     () =>
-      profissionaisFiltro.length === 0
-        ? agendamentos
-        : agendamentos.filter((a) => profissionaisFiltro.includes(a.profissional)),
+      agendamentos.filter(
+        (a) =>
+          a.status !== "CANCELADO" &&
+          (profissionaisFiltro.length === 0 || profissionaisFiltro.includes(a.profissional))
+      ),
     [agendamentos, profissionaisFiltro]
   )
   const eventos = useMemo(

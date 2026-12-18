@@ -15,7 +15,12 @@ import {
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
-import { STATUS_AGENDAMENTO, type Agendamento, type StatusAgendamento } from "@/types/agendamento"
+import {
+  AVISO_STATUS_CANCELADO,
+  STATUS_AGENDAMENTO,
+  type Agendamento,
+  type StatusAgendamento,
+} from "@/types/agendamento"
 
 interface Props {
   open: boolean
@@ -103,7 +108,7 @@ export function StatusConfirmModal({
                         setParecer(e.target.value)
                         if (erroLocal) setErroLocal(null)
                       }}
-                      placeholder="Descreva o motivo da falta ou do cancelamento…"
+                      placeholder="Descreva o motivo da falta ou da desmarcação…"
                       rows={4}
                       aria-invalid={Boolean(mensagemErroParecer)}
                       className={cn(
@@ -121,6 +126,10 @@ export function StatusConfirmModal({
                   Tem certeza que deseja alterar o status para{" "}
                   <strong>{rotuloStatus}</strong>?
                 </p>
+              )}
+
+              {novoStatus === "CANCELADO" && (
+                <p className="text-xs text-muted-foreground">{AVISO_STATUS_CANCELADO}</p>
               )}
 
               {erroGeral && (

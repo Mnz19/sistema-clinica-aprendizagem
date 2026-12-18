@@ -69,6 +69,7 @@ export default function ProntuariosListPage() {
             lista.filter(
               (a) =>
                 a.status !== "DESMARCADO" &&
+                a.status !== "CANCELADO" &&
                 (user?.id == null || a.profissional === user.id)
             )
           )

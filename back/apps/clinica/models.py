@@ -150,7 +150,13 @@ class AusenciaProfissional(ModeloBase):
 
 
 class StatusAgendamento(models.TextChoices):
-    """Estados possíveis de um agendamento de consulta."""
+    """
+    Estados possíveis de um agendamento de consulta.
+
+    ``CANCELADO`` é "como se tivesse sido excluído": o registro continua no
+    banco (histórico), mas nunca gera produção, fica fora dos totais e libera o
+    horário. Já o ``DESMARCADO`` pode gerar cobrança (cancelamento tardio).
+    """
 
     AGENDADO       = "AGENDADO",       "Agendado"
     PRE_CONFIRMADO = "PRE_CONFIRMADO", "Pré-confirmado"
@@ -159,6 +165,7 @@ class StatusAgendamento(models.TextChoices):
     ATENDIDO       = "ATENDIDO",       "Atendido"
     FALTA          = "FALTA",          "Falta"
     DESMARCADO     = "DESMARCADO",     "Desmarcado"
+    CANCELADO      = "CANCELADO",      "Cancelado"
 
 
 class Frequencia(models.TextChoices):

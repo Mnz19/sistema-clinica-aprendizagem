@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils"
 import { useAgendamentoStore } from "@/store/agendamentoStore"
 import { useClinicaStore } from "@/store/clinicaStore"
 import {
+  AVISO_STATUS_CANCELADO,
   FREQUENCIA_LABELS,
   STATUS_AGENDAMENTO,
   type Agendamento,
@@ -501,6 +502,9 @@ export function AgendamentoForm({
                 )
               )}
             </Select>
+            {statusSelecionado === "CANCELADO" && (
+              <p className="text-xs text-muted-foreground">{AVISO_STATUS_CANCELADO}</p>
+            )}
           </div>
 
           {exigeParecer && (
@@ -510,7 +514,7 @@ export function AgendamentoForm({
               </Label>
               <Textarea
                 id="parecer_status"
-                placeholder="Descreva o motivo da falta ou do cancelamento…"
+                placeholder="Descreva o motivo da falta ou da desmarcação…"
                 rows={modoDrawer ? 3 : 4}
                 aria-invalid={Boolean(errors.parecer_status)}
                 className={cn(

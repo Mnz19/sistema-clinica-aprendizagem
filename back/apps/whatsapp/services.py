@@ -34,12 +34,15 @@ def estado_confirmacao(agendamento):
     - ``"CONFIRMADO"`` : paciente confirmou (ou status confirmado).
     - ``"DESMARCADO"`` : agendamento desmarcado.
     - ``"AGUARDANDO"`` : confirmação enviada, sem resposta ainda.
-    - ``None``         : nenhum dos casos (exibição normal).
+    - ``None``         : nenhum dos casos (exibição normal), inclusive
+      agendamento ``CANCELADO`` — não há o que confirmar.
     """
     if agendamento.status == StatusAgendamento.CONFIRMADO:
         return "CONFIRMADO"
     if agendamento.status == StatusAgendamento.DESMARCADO:
         return "DESMARCADO"
+    if agendamento.status == StatusAgendamento.CANCELADO:
+        return None
     pendente = agendamento.confirmacoes.filter(status__in=STATUS_AGUARDANDO).exists()
     return "AGUARDANDO" if pendente else None
 
@@ -184,6 +187,16 @@ def processar_resposta(telefone: str, texto: str):
     agendamento = registro.agendamento
     registro.resposta_texto = texto[:255]
     registro.respondido_em = timezone.now()
+
+    # Cancelado é "como se tivesse sido excluído": a resposta fica registrada,
+    # mas não reativa o agendamento (SIM) nem o transforma em desmarcação, que
+    # poderia gerar cobrança de cancelamento tardio (NÃO).
+    if agendamento.status == StatusAgendamento.CANCELADO:
+        registro.status = (
+            StatusMensagem.RESPONDIDO_SIM if decisao else StatusMensagem.RESPONDIDO_NAO
+        )
+        registro.save()
+        return registro
 
     if decisao:
         registro.status = StatusMensagem.RESPONDIDO_SIM

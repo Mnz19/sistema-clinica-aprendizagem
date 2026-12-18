@@ -59,7 +59,7 @@ function fimSemanaISO(ref = new Date()): string {
 
 function statusVariant(
   status: StatusAgendamento
-): "default" | "secondary" | "success" | "destructive" {
+): "default" | "secondary" | "success" | "destructive" | "outline" {
   switch (status) {
     case "CONFIRMADO":
     case "ATENDIDO":
@@ -69,6 +69,8 @@ function statusVariant(
     case "DESMARCADO":
     case "FALTA":
       return "destructive"
+    case "CANCELADO":
+      return "outline"
     default:
       return "default"
   }
@@ -149,7 +151,8 @@ export default function AgendamentosListPage() {
     const termo = termoBusca.trim().toLowerCase()
     let lista = agendamentosPorPeriodo
     
-    // Se nenhum filtro de status foi selecionado explicitamente, excluir DESMARCADO
+    // Se nenhum filtro de status foi selecionado explicitamente, excluir DESMARCADO.
+    // CANCELADO continua visível de propósito: é o histórico do que foi cancelado.
     if (filtroStatus) {
       lista = lista.filter((a) => a.status === filtroStatus)
     } else {

@@ -171,6 +171,17 @@ def test_desmarcado_remove_evento(agendamento, conta, mock_google):
     assert not EventoGoogle.objects.filter(agendamento=agendamento).exists()
 
 
+def test_cancelado_remove_evento(agendamento, conta, mock_google):
+    """Cancelado é "como se tivesse sido excluído": sai do Google também."""
+    services.sincronizar_agendamento(agendamento)  # cria
+    agendamento.status = StatusAgendamento.CANCELADO
+    agendamento.save()
+    services.sincronizar_agendamento(agendamento)  # deve remover
+
+    assert len(mock_google["apagar"]) == 1
+    assert not EventoGoogle.objects.filter(agendamento=agendamento).exists()
+
+
 def test_transferencia_move_evento_para_nova_conta(
     agendamento, conta, prof2, mock_google
 ):

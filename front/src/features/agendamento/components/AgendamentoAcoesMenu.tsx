@@ -11,6 +11,7 @@ import {
   PlayCircleIcon,
   Trash2Icon,
   UserXIcon,
+  XCircleIcon,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -167,6 +168,12 @@ export function AgendamentoAcoesMenu({
       rotulo: "Desmarcar",
       icone: BanIcon,
       status: "DESMARCADO",
+      destaque: "destructive",
+    },
+    {
+      rotulo: "Cancelar agendamento",
+      icone: XCircleIcon,
+      status: "CANCELADO",
       destaque: "destructive",
     },
     ...(onExcluir

@@ -12,7 +12,8 @@ import { STATUS_AGENDAMENTO, type StatusAgendamento } from "@/types/agendamento"
 import type { Agendamento } from "@/types/agendamento"
 
 interface DashboardData {
-  por_status: Record<StatusAgendamento, number>
+  /** Contagem do mês por status. O backend não devolve `CANCELADO` (fora das métricas). */
+  por_status: Partial<Record<StatusAgendamento, number>>
   repasse_mes: string
   proximas_consultas: Agendamento[]
 }
@@ -40,7 +41,7 @@ export function DashboardTerapeutaPage() {
     return <p className="p-6 text-muted-foreground text-sm">Não foi possível carregar o dashboard.</p>
   }
 
-  const totalAtendimentos = Object.values(dados.por_status).reduce((a, b) => a + b, 0)
+  const totalAtendimentos = Object.values(dados.por_status).reduce((a, b) => a + (b ?? 0), 0)
 
   return (
     <div className="space-y-6 p-6">
@@ -83,12 +84,15 @@ export function DashboardTerapeutaPage() {
           <CardTitle className="text-sm">Atendimentos por status (mês atual)</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
-          {(Object.entries(STATUS_AGENDAMENTO) as [StatusAgendamento, string][]).map(([key, label]) => (
-            <div key={key} className="flex items-center gap-1.5">
-              <Badge variant="outline">{label}</Badge>
-              <span className="text-sm font-medium">{dados.por_status[key] ?? 0}</span>
-            </div>
-          ))}
+          {(Object.entries(STATUS_AGENDAMENTO) as [StatusAgendamento, string][])
+            // Cancelado não entra nas métricas (o backend nem devolve a contagem).
+            .filter(([key]) => key !== "CANCELADO")
+            .map(([key, label]) => (
+              <div key={key} className="flex items-center gap-1.5">
+                <Badge variant="outline">{label}</Badge>
+                <span className="text-sm font-medium">{dados.por_status[key] ?? 0}</span>
+              </div>
+            ))}
         </CardContent>
       </Card>
 
