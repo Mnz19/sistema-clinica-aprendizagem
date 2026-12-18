@@ -92,6 +92,18 @@ def test_resposta_nao_cancela(cria_agendamento):
     assert "WhatsApp" in ag.parecer_status
 
 
+def test_cancelado_nao_mostra_aguardando_confirmacao(cria_agendamento):
+    """Cancelado com mensagem pendente não exibe o selo "aguardando"."""
+    from apps.whatsapp.services import estado_confirmacao
+
+    ag = cria_agendamento()
+    enviar_confirmacao(ag)
+    ag.status = StatusAgendamento.CANCELADO
+    ag.save()
+
+    assert estado_confirmacao(ag) is None
+
+
 def test_resposta_nao_reconhecida_mantem(cria_agendamento):
     ag = cria_agendamento()
     enviar_confirmacao(ag)

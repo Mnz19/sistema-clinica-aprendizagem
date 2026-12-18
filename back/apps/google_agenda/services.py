@@ -38,7 +38,7 @@ _AUTH_URI = "https://accounts.google.com/o/oauth2/auth"
 _REVOKE_URI = "https://oauth2.googleapis.com/revoke"
 
 # Status cujo agendamento NÃO deve ter evento no Google (é removido se existir).
-_STATUS_SEM_EVENTO = {StatusAgendamento.DESMARCADO}
+_STATUS_SEM_EVENTO = {StatusAgendamento.DESMARCADO, StatusAgendamento.CANCELADO}
 
 
 class IntegracaoDesabilitada(RuntimeError):
@@ -351,8 +351,8 @@ def sincronizar_agendamento(agendamento: Agendamento) -> None:
     Alinha o evento no Google ao estado atual do agendamento.
 
     Cobre criação, edição, mudança de status e transferência de profissional:
-    - Sem conta ativa do profissional, ou status ``DESMARCADO`` → remove o evento
-      (se existia) e não cria nada.
+    - Sem conta ativa do profissional, ou status ``DESMARCADO``/``CANCELADO`` →
+      remove o evento (se existia) e não cria nada.
     - Profissional mudou → apaga o evento na conta antiga e recria na nova.
     """
     if not esta_configurado():

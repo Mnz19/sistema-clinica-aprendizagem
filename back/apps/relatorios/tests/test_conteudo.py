@@ -8,6 +8,8 @@ from decimal import Decimal
 
 import pytest
 
+from apps.clinica.models import StatusAgendamento
+
 pytestmark = pytest.mark.django_db
 
 URL_PACIENTES = "/api/relatorios/pacientes/"
@@ -274,3 +276,48 @@ def test_exportacao_tambem_respeita_o_teto(api, direcao, paciente, monkeypatch):
 
     resposta = api(direcao).get(URL_PACIENTES, {"formato": "xlsx"})
     assert resposta.status_code == 400
+
+
+# --- Agendamento cancelado ---------------------------------------------------
+# CANCELADO é "como se tivesse sido excluído": some da produção e do repasse,
+# mas continua no relatório operacional de agendamentos, com o próprio status.
+
+def _cancelar(agendamento):
+    agendamento.status = StatusAgendamento.CANCELADO
+    agendamento.save()
+
+
+def test_producao_ignora_agendamento_cancelado(api, direcao, agendamentos):
+    """Cancelar um atendimento tira o lançamento das linhas e do total."""
+    _cancelar(agendamentos["atendido"])
+
+    resposta = api(direcao).get(URL_PRODUCAO)
+
+    assert resposta.data["total_registros"] == 1
+    assert {linha["motivo"] for linha in linhas(resposta)} == {"Falta do Paciente"}
+    assert Decimal(str(resposta.data["totais"]["valor"])) == Decimal("200.00")
+
+
+@pytest.mark.parametrize("agrupar", ["false", "true"])
+def test_repasse_ignora_agendamento_cancelado(
+    api, direcao, agendamentos, pagamento, agrupar
+):
+    """Mesmo com baixa de pagamento, o cancelado não entra no repasse."""
+    _cancelar(agendamentos["atendido"])
+
+    resposta = api(direcao).get(URL_REPASSE, {"agrupar": agrupar})
+
+    assert linhas(resposta) == []
+    assert resposta.data["totais"]["atendimentos"] == 0
+    assert Decimal(str(resposta.data["totais"]["valor_repasse"])) == Decimal("0.00")
+
+
+def test_agendamentos_mantem_cancelado_com_status_proprio(api, direcao, agendamentos):
+    """O cancelado não é apagado: aparece no relatório e é filtrável."""
+    _cancelar(agendamentos["agendado"])
+
+    todos = api(direcao).get(URL_AGENDAMENTOS)
+    so_cancelados = api(direcao).get(URL_AGENDAMENTOS, {"status": "CANCELADO"})
+
+    assert todos.data["total_registros"] == 3
+    assert [linha["status"] for linha in linhas(so_cancelados)] == ["Cancelado"]

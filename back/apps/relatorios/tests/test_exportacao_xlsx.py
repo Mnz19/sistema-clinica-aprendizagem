@@ -12,6 +12,7 @@ from numbers import Number
 import pytest
 from openpyxl import load_workbook
 
+from apps.clinica.models import StatusAgendamento
 from apps.relatorios.excel import CONTENT_TYPE_XLSX, FORMATO_MOEDA
 
 pytestmark = pytest.mark.django_db
@@ -243,3 +244,25 @@ def test_texto_com_igual_nao_vira_formula(api, direcao, agendamentos, paciente):
     # Texto, não fórmula — e o conteúdo original preservado (sem apóstrofo).
     assert celula.data_type == "s"
     assert celula.value == '=HYPERLINK("http://malicioso.example","clique")'
+
+
+def test_planilha_de_producao_nao_traz_agendamento_cancelado(
+    api, direcao, agendamentos, pagamento
+):
+    """A exportação sai do mesmo recorte da prévia: cancelado fica de fora."""
+    agendamentos["atendido"].status = StatusAgendamento.CANCELADO
+    agendamentos["atendido"].save()
+
+    resposta = api(direcao).get(URL_PRODUCAO, {"formato": "xlsx"})
+    ws = abrir_planilha(resposta)
+
+    # Só a falta sobra: 1 lançamento + rodapé de totais.
+    assert ws.cell(row=ws.max_row, column=1).value == "1 registro(s)"
+    coluna_motivo = [
+        indice
+        for indice in range(1, ws.max_column + 1)
+        if ws.cell(row=LINHA_CABECALHO, column=indice).value == "Motivo da cobrança"
+    ][0]
+    assert ws.cell(row=LINHA_PRIMEIRO_DADO, column=coluna_motivo).value == (
+        "Falta do Paciente"
+    )

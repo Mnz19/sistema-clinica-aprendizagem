@@ -200,8 +200,11 @@ def test_desmarcado_libera_slot_para_novo_agendamento(api_direcao, paciente, pro
     assert resp.status_code == 201, resp.data
 
 
-def test_enum_possui_sete_status():
-    """Enum de status: 6 originais + EM_ATENDIMENTO (cronômetro do atendimento)."""
+def test_enum_possui_oito_status():
+    """
+    Enum de status: 6 originais + EM_ATENDIMENTO (cronômetro do atendimento)
+    + CANCELADO (fica registrado, mas fora da produção).
+    """
     valores = [s.value for s in StatusAgendamento]
     assert set(valores) == {
         "AGENDADO",
@@ -211,5 +214,6 @@ def test_enum_possui_sete_status():
         "ATENDIDO",
         "FALTA",
         "DESMARCADO",
+        "CANCELADO",
     }
-    assert len(valores) == 7
+    assert len(valores) == 8

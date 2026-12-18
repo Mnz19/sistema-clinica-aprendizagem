@@ -9,10 +9,9 @@ Views do módulo de clínica.
 - ``ProducaoViewSet``                    → /api/producoes/ (leitura, FINANCEIRO/DIREÇÃO)
 
 Todos exigem autenticação JWT. Salas, serviços, disponibilidades e ausências
-implementam exclusão lógica no ``destroy``; agendamentos usam o status
-``CANCELADO`` para encerrar consultas sem apagar o histórico. Produções são
-geradas automaticamente via signal e expostas apenas para consulta.
-``DESMARCADO`` para encerrar consultas sem apagar o histórico.
+implementam exclusão lógica no ``destroy``; agendamentos usam os status
+``DESMARCADO`` e ``CANCELADO`` para encerrar consultas sem apagar o histórico.
+Produções são geradas automaticamente via signal e expostas apenas para consulta.
 """
 from auditlog.models import LogEntry
 from django.contrib.contenttypes.models import ContentType
@@ -525,14 +524,20 @@ class DashboardTerapeutaView(viewsets.ViewSet):
             data__month=hoje.month,
         )
 
+        # CANCELADO é "como se tivesse sido excluído": fica fora das métricas
+        # (nem aparece como chave, para não somar no total do mês).
         por_status = {}
         for s in SA.values:
+            if s == SA.CANCELADO:
+                continue
             por_status[s] = agendamentos.filter(status=s).count()
 
         repasse_mes = PagamentoAgendamento.objects.filter(
             agendamento__profissional_id=profissional_pk,
             agendamento__data__year=hoje.year,
             agendamento__data__month=hoje.month,
+        ).exclude(
+            agendamento__status=SA.CANCELADO
         ).aggregate(total=Sum("valor_repasse_calculado"))["total"] or 0
 
         from datetime import timedelta
@@ -581,14 +586,21 @@ class RelatorioProducaoViewSet(viewsets.ViewSet):
     Diferente do ledger (``/api/producoes/``), este relatório opera sobre os
     ``Agendamento`` e aceita filtro multi-valor: ?status=ATENDIDO&status=FALTA.
     Parâmetros: status (multi), data_inicio, data_fim, profissional.
+
+    Agendamentos ``CANCELADO`` nunca entram (nem filtrando por esse status):
+    cancelado não conta para a produção.
     """
 
     permission_classes = [IsAuthenticated]
 
     def list(self, request):
-        qs = Agendamento.objects.select_related(
-            "paciente", "profissional", "sala", "servico"
-        ).prefetch_related("confirmacoes")
+        qs = (
+            Agendamento.objects.select_related(
+                "paciente", "profissional", "sala", "servico"
+            )
+            .prefetch_related("confirmacoes")
+            .exclude(status=SA.CANCELADO)
+        )
 
         # Filtro de status: aceita múltiplos valores (?status=X&status=Y)
         status_params = request.query_params.getlist("status")

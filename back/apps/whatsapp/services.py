@@ -34,12 +34,15 @@ def estado_confirmacao(agendamento):
     - ``"CONFIRMADO"`` : paciente confirmou (ou status confirmado).
     - ``"DESMARCADO"`` : agendamento desmarcado.
     - ``"AGUARDANDO"`` : confirmação enviada, sem resposta ainda.
-    - ``None``         : nenhum dos casos (exibição normal).
+    - ``None``         : nenhum dos casos (exibição normal), inclusive
+      agendamento ``CANCELADO`` — não há o que confirmar.
     """
     if agendamento.status == StatusAgendamento.CONFIRMADO:
         return "CONFIRMADO"
     if agendamento.status == StatusAgendamento.DESMARCADO:
         return "DESMARCADO"
+    if agendamento.status == StatusAgendamento.CANCELADO:
+        return None
     pendente = agendamento.confirmacoes.filter(status__in=STATUS_AGUARDANDO).exists()
     return "AGUARDANDO" if pendente else None
 

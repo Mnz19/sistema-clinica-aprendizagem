@@ -16,6 +16,10 @@ from apps.clinica.models import (
     StatusAgendamento,
 )
 
+# Status que tiram a consulta da grade: não ocupam o horário (não contam como
+# conflito) e não passam pelas validações de conflito/entidades ativas.
+STATUS_FORA_DA_GRADE = (StatusAgendamento.DESMARCADO, StatusAgendamento.CANCELADO)
+
 
 def _calcular_horario_fim(
     data: date, horario_inicio: time, duracao_minutos: int
@@ -35,12 +39,12 @@ def _tem_sobreposicao(
     exclude_pk: int | None = None,
 ) -> bool:
     """
-    Verifica se existe agendamento ativo (não cancelado) que se sobrepõe ao
-    intervalo ``[horario_inicio, horario_fim)`` na mesma ``data``.
+    Verifica se existe agendamento ativo (não desmarcado nem cancelado) que se
+    sobrepõe ao intervalo ``[horario_inicio, horario_fim)`` na mesma ``data``.
 
     Regra de interseção: ``inicio_existente < novo_fim AND fim_existente > novo_inicio``.
     """
-    qs = queryset.filter(data=data).exclude(status=StatusAgendamento.DESMARCADO).filter(
+    qs = queryset.filter(data=data).exclude(status__in=STATUS_FORA_DA_GRADE).filter(
         Q(horario_inicio__lt=horario_fim) & Q(horario_fim__gt=horario_inicio)
     )
     if exclude_pk is not None:
@@ -187,7 +191,7 @@ class AgendamentoSerializer(serializers.ModelSerializer):
     calculado pela duração do serviço e o status inicia como ``AGENDADO``.
 
     Ao alterar o status para ``FALTA`` ou ``DESMARCADO``, o campo
-    ``parecer_status`` torna-se obrigatório.
+    ``parecer_status`` torna-se obrigatório. No ``CANCELADO`` ele é opcional.
     """
 
     status_display = serializers.CharField(source="get_status_display", read_only=True)
@@ -306,10 +310,10 @@ class AgendamentoSerializer(serializers.ModelSerializer):
         if not all([paciente, profissional, sala, servico, data_agendamento, horario_inicio]):
             return attrs
 
-        # Ao desmarcar, o agendamento deixa a grade: não faz sentido barrá-lo por
-        # conflito de horário, ausência ou entidades inativas. O parecer obrigatório
-        # já foi validado acima.
-        if status == StatusAgendamento.DESMARCADO:
+        # Ao desmarcar ou cancelar, o agendamento deixa a grade: não faz sentido
+        # barrá-lo por conflito de horário, ausência ou entidades inativas. O
+        # parecer obrigatório (só do DESMARCADO) já foi validado acima.
+        if status in STATUS_FORA_DA_GRADE:
             return attrs
 
         erros: dict[str, list[str]] = {}

@@ -4,6 +4,8 @@ Relatório de Produção — faturamento da clínica por atendimento.
 Público: DIREÇÃO e FINANCEIRO. Opera sobre o ledger ``Producao``, que é um
 snapshot do ``valor_clinica`` no momento em que o agendamento passou a gerar
 cobrança — atendimento realizado, falta ou cancelamento tardio (< 8h).
+Agendamento ``CANCELADO`` nunca tem lançamento (o signal o remove), então fica
+fora das linhas e dos totais sem filtro extra aqui.
 
 Usar o ledger em vez de recalcular a partir do ``Servico`` é intencional: o
 valor do serviço pode ter mudado depois, e o relatório precisa reproduzir o que
